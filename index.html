@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Northline – Jacket Shopping Prototype, final version (CSE 463)</title>
+<title>Northline – Jacket Shopping Prototype (CSE 463)</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -144,24 +144,13 @@ h2{font-size:17px;font-weight:700;margin:0 0 10px}
 .undo{background:var(--ink);color:#fff;border-radius:var(--r);padding:10px 14px;margin:10px 0;display:flex;justify-content:space-between;align-items:center;font-size:14px}
 .undo button{background:none;border:0;color:var(--sun);text-decoration:underline;cursor:pointer}
 .sr{position:absolute;left:-9999px}
-.check-panel{border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;margin-top:12px;background:#fff}
-.check-panel h3{margin:0 0 8px;font-size:14px}
-.ck{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;margin:6px 0;line-height:1.35}
-.ck .ic{flex:0 0 18px;font-weight:700}
-.ck.ok .ic{color:var(--ok)} .ck.bad{color:#5c1a14} .ck.bad .ic{color:var(--err)} .ck.unset{color:var(--muted)}
-.ck select{font-size:12px;padding:3px 6px;border:1px solid #cfcfcf;border-radius:var(--r);background:#fff;margin-left:4px}
-.limits select{width:100%;padding:7px 8px;border:1px solid #cfcfcf;border-radius:var(--r);background:#fff;font-size:14px;margin:2px 0 8px}
-.limits label{font-size:13px;display:block}
-.ship .fit.ok{color:var(--ok)} .ship .fit.bad{color:var(--err)}
-.ship.bad{border-color:#f0c2bd}
-.version-tag{background:var(--ok-bg);color:var(--ok);border:1px solid #c4e3cd;border-radius:var(--r);padding:1px 7px;margin-right:8px}
 footer{max-width:1120px;margin:30px auto 0;padding-bottom:56px!important;padding:0 20px;color:var(--muted);font-size:12px}
 @media (max-width:820px){.listing,.pdp,.two{grid-template-columns:1fr}.form{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
 <div class="proto-bar" role="note">
-  <span><span class="version-tag">Final version (revised after testing)</span><b>Class prototype (CSE 463)</b> · Redesign concept of an online clothing-store purchase flow, based on an evaluation of oldnavy.com. “Northline” is fictional. Nothing is sold or charged.</span>
+  <span><b>Class prototype (CSE 463)</b> · Redesign concept of an online clothing-store purchase flow, based on an evaluation of oldnavy.com. “Northline” is fictional. Nothing is sold or charged.</span>
   <span><button id="toggleLabels" type="button">Hide state labels</button> <button id="resetBtn" type="button">Reset prototype</button></span>
 </div>
 <header class="site">
@@ -222,8 +211,7 @@ function freshState(){return{
   view:"list", filters:{size:null,families:[],maxPrice:null,warmth:[]},
   pdp:{productId:null,color:null,size:null,qty:1,editIndex:null,returnTo:null},
   bag:[], lastRemoved:null,
-  ship:{email:"",first:"",last:"",addr:"",city:"",state:"AZ",zip:"",phone:"",method:null},
-  goal:{budget:null,needBy:null},
+  ship:{email:"",first:"",last:"",addr:"",city:"",state:"AZ",zip:"",phone:"",method:"standard"},
   pay:{name:"",card:"",exp:"",cvv:"",sameAddr:true},
   errors:{}, editingFromReview:false, order:null, toast:null
 }}
@@ -262,46 +250,6 @@ function stateId(){
   if(v==="review")return["S7","Review order"];
   if(v==="done")return["S8","Order confirmation"];
 }
-/* ---------- Revision R1: the shopper's limits (budget incl. shipping & tax, need-by date) ---------- */
-const BUDGETS=[30,40,50,60,75,100];
-function dayKey(d){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`}
-function needByOptions(){const o=[];for(let i=2;i<=14;i++){const d=addDays(new Date(),i);o.push([dayKey(d),fmtDate(d)])}return o}
-function needByDate(){if(!S.goal.needBy)return null;const [y,m,d]=S.goal.needBy.split("-").map(Number);return new Date(y,m-1,d)}
-function arrivesInTime(m){const nb=needByDate();if(!nb)return null;const a=arrival(m);a.setHours(0,0,0,0);return a<=nb}
-function budgetSelect(id){return `<select id="${id}" data-goal="budget" aria-label="Total budget"><option value="">No budget set</option>${BUDGETS.map(b=>`<option value="${b}" ${S.goal.budget===b?"selected":""}>$${b} total</option>`).join("")}</select>`}
-function needBySelect(id){return `<select id="${id}" data-goal="needBy" aria-label="Need it by"><option value="">No date</option>${needByOptions().map(([k,l])=>`<option value="${k}" ${S.goal.needBy===k?"selected":""}>${l}</option>`).join("")}</select>`}
-function checkPanel(where){
-  // where: "bag" (no shipping chosen yet), "ship", "review"
-  const method=S.ship.method?SHIPPING.find(m=>m.id===S.ship.method):null;
-  const rows=[];
-  const ys=S.filters.size;
-  if(ys){const off=S.bag.filter(l=>l.size!==ys);
-    rows.push(off.length?{c:"bad",t:`${off.map(l=>`${P(l.productId).name} is size ${l.size}`).join("; ")}. Your size is ${ys}.`}
-                        :{c:"ok",t:`All items are your size (${ys}).`});}
-  // budget
-  if(S.goal.budget){
-    if(method){const t=bagTotals(method.id).total,diff=t-S.goal.budget;
-      rows.push(diff<=0.005?{c:"ok",t:`Total ${money(t)} is within your ${money(S.goal.budget).replace(".00","")} budget.`}
-                           :{c:"bad",t:`Total ${money(t)} is <b>${money(diff)} over</b> your ${money(S.goal.budget).replace(".00","")} budget.`});}
-    else{const lo=bagTotals("standard").total,hi=bagTotals("express").total;
-      rows.push(lo>S.goal.budget?{c:"bad",t:`Even with Standard shipping, the total (${money(lo)}) is <b>over</b> your ${money(S.goal.budget).replace(".00","")} budget.`}
-        :hi>S.goal.budget?{c:"bad",t:`With Express the total is ${money(hi)}, over your ${money(S.goal.budget).replace(".00","")} budget. Standard (${money(lo)}) fits.`}
-        :{c:"ok",t:`Total with tax and either shipping speed (${money(lo)}–${money(hi)}) fits your ${money(S.goal.budget).replace(".00","")} budget.`});}
-  } else rows.push({c:"unset",t:`Budget (incl. shipping &amp; tax): ${budgetSelect("goalBudget_"+where)}`});
-  // arrival
-  if(S.goal.needBy){const nb=fmtDate(needByDate());
-    if(method){const ok=arrivesInTime(method);
-      rows.push(ok?{c:"ok",t:`${method.name} arrives ${fmtDate(arrival(method))}, by your date (${nb}).`}
-                  :{c:"bad",t:`${method.name} arrives ${fmtDate(arrival(method))}, <b>after</b> your date (${nb}).${SHIPPING.some(arrivesInTime)?` <button class="link" data-fixship="1">Switch to ${SHIPPING.find(arrivesInTime).name}</button>`:""}`});}
-    else{const fits=SHIPPING.filter(arrivesInTime);
-      rows.push(fits.length?{c:"ok",t:`To arrive by ${nb}, choose ${fits.map(m=>m.name).join(" or ")} at checkout.`}:{c:"bad",t:`No delivery speed arrives by ${nb}.`});}
-  } else rows.push({c:"unset",t:`Need it by: ${needBySelect("goalNeed_"+where)}`});
-  const bad=rows.filter(r=>r.c==="bad").length;
-  const title= where==="review" ? (bad?`Check before you place: ${bad} thing${bad>1?"s don't":" doesn't"} match your limits`:"Check before you place: everything matches your limits")
-             : "Your limits";
-  const edit = (S.goal.budget||S.goal.needBy)?`<div style="font-size:12px;margin-top:6px;color:var(--muted)">Change limits: ${budgetSelect("goalB2_"+where)} ${needBySelect("goalN2_"+where)}</div>`:"";
-  return `<div class="check-panel" id="check_${where}" ${where==="review"?'role="status"':""}><h3>${title}</h3>${rows.map(r=>`<div class="ck ${r.c}"><span class="ic">${r.c==="ok"?"✓":r.c==="bad"?"!":"○"}</span><span>${r.t}</span></div>`).join("")}${edit}</div>`;
-}
 function pdpConflict(){const d=S.pdp;if(!d.productId||!d.color||!d.size)return false;return stockOf(P(d.productId),d.color,d.size)==="out"}
 
 /* ---------- Navigation ---------- */
@@ -336,10 +284,6 @@ function vList(){
     <div class="group"><h3>Your size</h3><div class="chips">${SIZES.map(z=>`<button class="chip" data-size="${z}" aria-pressed="${f.size===z}">${z}</button>`).join("")}</div>
       <div class="note">We'll show which colors are in stock in your size.</div></div>
     <div class="group"><h3>Color</h3>${fam.map(x=>`<label class="opt"><input type="checkbox" data-fam="${x}" ${f.families.includes(x)?"checked":""}> ${x}</label>`).join("")}</div>
-    <div class="group limits"><h3>Your limits (optional)</h3>
-      <label for="goalBudget_list">Total budget, incl. shipping &amp; tax</label>${budgetSelect("goalBudget_list")}
-      <label for="goalNeed_list">Need it by</label>${needBySelect("goalNeed_list")}
-      <div class="note" style="margin-top:0">We'll check your bag and checkout against these.</div></div>
     <div class="group"><h3>Price</h3>${[30,50,75].map(v=>`<label class="opt"><input type="radio" name="mp" data-max="${v}" ${f.maxPrice===v?"checked":""}> Under $${v}</label>`).join("")}<label class="opt"><input type="radio" name="mp" data-max="" ${!f.maxPrice?"checked":""}> Any price</label></div>
     <div class="group"><h3>Warmth</h3>${["Insulated","Midweight","Lightweight"].map(x=>`<label class="opt"><input type="checkbox" data-warm="${x}" ${f.warmth.includes(x)?"checked":""}> ${x}</label>`).join("")}</div>
    </aside>
@@ -393,9 +337,6 @@ function vPdp(){
     <div style="font-size:20px;margin:4px 0"><span class="price">${money(p.price)}</span>${p.was?`<span class="was">${money(p.was)}</span> <span class="tag" style="background:#fdecea;color:#8a1c12">Sale</span>`:""}</div>
     <div><span class="tag ${p.warmth==="Insulated"?"warm":""}">${p.warmth}</span><span class="tag">★ ${p.rating} · ${p.reviews} reviews</span></div>
 
-    ${(()=>{const ys=d.yourSize;if(!ys||editing)return "";const inYs=p.colors.filter(c=>stockOf(p,c,ys)!=="out");
-       if(!inYs.length)return `<div class="alert warn" id="sizeNotice"><h3>Not available in your size (${ys}) in any color</h3>Other sizes are in stock, but none in ${ys}. <button class="link" id="seeInSize">See jackets in stock in ${ys}</button></div>`;
-       return "";})()}
     <div class="optlabel">Color <span class="val">${d.color?COLORS[d.color].name:"Not selected"}</span></div>
     <div class="swatches" role="group" aria-label="Color">${p.colors.map(c=>{
        const out=d.size&&stockOf(p,c,d.size)==="out";
@@ -412,7 +353,6 @@ function vPdp(){
     <div class="qty"><button data-q="-1" aria-label="Decrease quantity">−</button><output>${d.qty}</output><button data-q="1" aria-label="Increase quantity">+</button></div>
 
     <div class="selsum" aria-live="polite"><b>Your selection:</b> ${d.color?COLORS[d.color].name:"—"} · Size ${d.size||"—"} · Qty ${d.qty} · <b>${money(p.price*d.qty)}</b>
-      ${d.yourSize&&d.size&&d.size!==d.yourSize?`<div style="color:var(--warn);margin-top:4px">Note: you picked size ${d.size}. Your size filter is ${d.yourSize}.</div>`:""}
       ${canAdd?` <span style="color:var(--ok)">✓ In stock${stockOf(p,d.color,d.size)==="low"?" (few left)":""}</span>`:""}</div>
     <button class="btn wide" id="addBtn" aria-disabled="${!canAdd}">${editing?"Update item":"Add to bag"}</button>
     ${!canAdd?`<div class="note" id="addReason">${reason} to ${editing?"update":"add to bag"}.</div>`:""}
@@ -434,7 +374,6 @@ function vBag(){
      <div class="sumrow"><span>Estimated tax (8.6%)</span><span class="muted">Calculated with shipping</span></div>
      <div class="sumrow total"><span>Estimated total</span><span>${money(t.sub*(1+TAX)+5.99*(1+TAX))} – ${money((t.sub+9.99)*(1+TAX))}</span></div>
      <div class="note">Range depends on the delivery speed you choose next. Express arrives about <b>${fmtDate(arrival(SHIPPING[1]))}</b>; Standard about <b>${fmtDate(arrival(SHIPPING[0]))}</b>.</div>
-     ${checkPanel("bag")}
      <button class="btn wide" id="checkout" style="margin-top:14px">Check out as guest</button>
      <div class="note" style="text-align:center">No account needed. <span style="color:#8a94a0">(Sign-in is not simulated.)</span></div>
    </div>
@@ -457,13 +396,6 @@ function lineHTML(l,i,editable,from="bag"){
 }
 function steps(n){const names=["Shipping","Payment","Review"];return `<ol class="steps">${names.map((x,i)=>`<li class="${i+1===n?"on":i+1<n?"done":""}">${i+1<n?"✓ ":""}${i+1}. ${x}</li>`).join("")}</ol>`}
 function summaryCard(method,showItems=true){
-  if(!method){const lo=bagTotals("standard"),hi=bagTotals("express");
-    return `<div class="card"><h2>Order summary</h2>
-   ${showItems?S.bag.map(l=>{const p=P(l.productId);return `<div style="display:flex;gap:10px;align-items:center;margin-bottom:10px"><div style="width:52px;height:52px;background:#f6f6f6;border-radius:4px;display:grid;place-items:center">${jacketSVG(COLORS[l.color].hex,46,p.id)}</div><div style="font-size:13.5px"><b>${p.name}</b><br>${COLORS[l.color].name} · ${l.size} · Qty ${l.qty}</div></div>`}).join(""):""}
-   <div class="sumrow"><span>Subtotal</span><span>${money(lo.sub)}</span></div>
-   <div class="sumrow"><span>Shipping</span><span class="muted">Choose a speed</span></div>
-   <div class="sumrow total"><span>Total</span><span>${money(lo.total)} – ${money(hi.total)}</span></div>
-   ${checkPanel("ship")}</div>`;}
   const t=bagTotals(method);
   return `<div class="card"><h2>Order summary</h2>
    ${showItems?S.bag.map(l=>{const p=P(l.productId);return `<div style="display:flex;gap:10px;align-items:center;margin-bottom:10px"><div style="width:52px;height:52px;background:#f6f6f6;border-radius:4px;display:grid;place-items:center">${jacketSVG(COLORS[l.color].hex,46,p.id)}</div><div style="font-size:13.5px"><b>${p.name}</b><br>${COLORS[l.color].name} · ${l.size} · Qty ${l.qty}</div></div>`}).join(""):""}
@@ -471,8 +403,7 @@ function summaryCard(method,showItems=true){
    <div class="sumrow"><span>Shipping (${SHIPPING.find(m=>m.id===method).name})</span><span>${money(t.ship)}</span></div>
    <div class="sumrow"><span>Estimated tax</span><span>${money(t.tax)}</span></div>
    <div class="sumrow total"><span>Total</span><span>${money(t.total)}</span></div>
-   <div class="note">Arrives about <b>${fmtDate(arrival(SHIPPING.find(m=>m.id===method)))}</b></div>
-   ${checkPanel("ship")}</div>`;
+   <div class="note">Arrives about <b>${fmtDate(arrival(SHIPPING.find(m=>m.id===method)))}</b></div></div>`;
 }
 function field(id,label,val,opts={}){
   const e=S.errors[id];
@@ -498,15 +429,9 @@ function vShipping(){
     </div>
     <div style="margin-top:6px"><button class="link" id="sample">Fill sample (fictional) address</button></div>
    </div>
-   <div class="card ${S.errors.method?"":""}" style="margin-top:16px" id="deliveryCard"><h2>Delivery speed</h2>
-    <div style="font-size:14px;margin-bottom:6px">Need it by: ${needBySelect("goalNeed_ship")}</div>
-    ${S.errors.method?`<div class="field bad"><div class="msg" id="e_method">⚠ ${S.errors.method}</div></div>`:""}
-    ${SHIPPING.map(m=>{const fit=arrivesInTime(m);const t=bagTotals(m.id).total;const overB=S.goal.budget&&t>S.goal.budget;
-      return `<label class="ship ${s.method===m.id?"sel":""} ${fit===false?"bad":""}"><input type="radio" name="ship" data-ship="${m.id}" ${s.method===m.id?"checked":""} style="margin-top:4px">
-      <div style="flex:1"><div class="when">Arrives ${fmtDate(arrival(m))}</div><div class="meta">${m.name} · ${m.days} days · ${money(m.cost)} · order total ${money(t)}</div>
-      ${fit===true?`<div class="fit ok">✓ Arrives by your date</div>`:fit===false?`<div class="fit bad">✕ Arrives after your date</div>`:""}
-      ${overB?`<div class="fit bad">✕ Over your ${money(S.goal.budget).replace(".00","")} budget</div>`:""}</div></label>`}).join("")}
-    <div class="note">No speed is pre-selected. Pick the one that fits your date.</div>
+   <div class="card" style="margin-top:16px"><h2>Delivery speed</h2>
+    ${SHIPPING.map(m=>`<label class="ship ${s.method===m.id?"sel":""}"><input type="radio" name="ship" data-ship="${m.id}" ${s.method===m.id?"checked":""} style="margin-top:4px">
+      <div style="flex:1"><div class="when">Arrives ${fmtDate(arrival(m))}</div><div class="meta">${m.name} · ${m.days} days · ${money(m.cost)}</div></div></label>`).join("")}
    </div>
    <div style="margin-top:16px;display:flex;gap:12px;align-items:center"><button class="btn" id="toPay">${S.editingFromReview?"Save and return to review":"Continue to payment"}</button></div>
   </div>${summaryCard(s.method)}</div>`;
@@ -537,7 +462,6 @@ function vReview(){
   <h1>Review your order</h1>${steps(3)}
   <div class="two"><div>
    <div class="alert info" style="margin-top:0">Your order is <b>not placed yet</b>. Check the details below — you can change anything before placing it.</div>
-   ${checkPanel("review")}
    <div class="revsec"><div class="hd"><h3>Items (${S.bag.reduce((a,l)=>a+l.qty,0)})</h3></div>${S.bag.map((l,i)=>lineHTML(l,i,false,"review")).join("")}</div>
    <div class="revsec"><div class="hd"><h3>Delivery</h3><button class="link" data-goedit="shipping">Change</button></div>
      <div><b>Arrives ${fmtDate(arrival(m))}</b> · ${m.name} (${money(m.cost)})</div></div>
@@ -598,7 +522,6 @@ function validateShip(){
   if(!s.city.trim())e.city="Enter a city";
   if(!/^\d{5}$/.test(s.zip.trim()))e.zip= s.zip.trim()?`“${s.zip.trim()}” isn't a valid ZIP. Use 5 digits, e.g. 85281`:"Enter a 5-digit ZIP code";
   if(s.phone.trim()&&s.phone.replace(/\D/g,"").length!==10)e.phone="Enter a 10-digit phone number or leave blank";
-  if(!s.method)e.method="Choose a delivery speed";
   return e;
 }
 function validatePay(){
@@ -615,17 +538,15 @@ document.addEventListener("input",ev=>{
   const f=ev.target.dataset.f;if(!f)return;
   const tgt = S.view==="payment"?S.pay:S.ship;
   tgt[f]=ev.target.value;
-  if(S.errors[f]){delete S.errors[f]; // fixed fields stop counting as errors, and their message clears right away
-    const box=ev.target.closest(".field");if(box){box.classList.remove("bad");const m=box.querySelector(".msg");m&&m.remove();ev.target.removeAttribute("aria-invalid")}}
+  if(S.errors[f])delete S.errors[f]; // fixed fields stop counting as errors on the next render
 });
 document.addEventListener("change",ev=>{
   const t=ev.target;
   if(t.dataset.fam!==undefined){const a=S.filters.families;t.checked?a.push(t.dataset.fam):a.splice(a.indexOf(t.dataset.fam),1);render()}
   if(t.dataset.max!==undefined){S.filters.maxPrice=t.dataset.max?+t.dataset.max:null;render()}
   if(t.dataset.warm!==undefined){const a=S.filters.warmth;t.checked?a.push(t.dataset.warm):a.splice(a.indexOf(t.dataset.warm),1);render()}
-  if(t.dataset.ship){S.ship.method=t.dataset.ship;delete S.errors.method;render()}
+  if(t.dataset.ship){S.ship.method=t.dataset.ship;render()}
   if(t.id==="same")S.pay.sameAddr=t.checked;
-  if(t.dataset.goal){const v=t.value;S.goal[t.dataset.goal]= t.dataset.goal==="budget"?(v?+v:null):(v||null);render();return}
   if(t.dataset.f==="state")S.ship.state=t.value;
 });
 document.addEventListener("click",ev=>{
@@ -634,7 +555,6 @@ document.addEventListener("click",ev=>{
   if(b.id==="logo"){ev.preventDefault();go("list");return}
   if(b.id==="resetBtn"||b.id==="newOrder"){S=freshState();go("list");return}
   if(b.id==="toggleLabels"){showLabels=!showLabels;render();return}
-  if(d.fixship){S.ship.method=SHIPPING.find(arrivesInTime).id;render();return}
   if(b.id==="bagBtn"||b.id==="tBag"){S.toast=null;go("bag");return}
   if(b.id==="tClose"){S.toast=null;renderToast();return}
   // list
@@ -652,7 +572,6 @@ document.addEventListener("click",ev=>{
     if(d.altsize){pd.size=d.altsize;render();$("#addBtn").focus();return}
     if(d.q){pd.qty=Math.max(1,Math.min(5,pd.qty+ +d.q));render();return}
     if(b.id==="notify"){$("#notifyMsg").textContent=" — Saved (simulated). Choose another option below to keep shopping.";return}
-    if(b.id==="seeInSize"){go("list");return}
     if(b.id==="sizeChart"){$("#fitBox").innerHTML=`<div class="alert info"><b>Fit guide (unisex, relaxed fit)</b><br>S: chest 35–37" · M: chest 38–40" · L: chest 41–43" · XL: chest 44–46"<br>Between sizes? Size down for a closer fit.</div>`;return}
     if(b.id==="addBtn"){
       if(b.getAttribute("aria-disabled")==="true"){const r=$("#addReason");if(r){r.style.color="var(--err)";r.style.fontWeight="600"}if(pdpConflict())$("#recovery").scrollIntoView({block:"center"});return}
@@ -676,7 +595,7 @@ document.addEventListener("click",ev=>{
   if(S.view==="shipping"){
     if(b.id==="toBag"){go("bag");return}
     if(b.id==="sample"){Object.assign(S.ship,{email:"jordan.lee@example.com",first:"Jordan",last:"Lee",addr:"123 Palm Ave",city:"Tempe",state:"AZ",zip:"85281"});S.errors={};render();return}
-    if(b.id==="toPay"){const e=validateShip();if(Object.keys(e).length){S.errors=e;render();const f=$(".field.bad input");if(f)f.focus();else{const dc=$("#deliveryCard");dc&&dc.scrollIntoView({block:"center"})}return}
+    if(b.id==="toPay"){const e=validateShip();if(Object.keys(e).length){S.errors=e;render();const f=$(".field.bad input");f&&f.focus();return}
       go(S.editingFromReview?"review":"payment");return}
   }
   if(S.view==="payment"){
